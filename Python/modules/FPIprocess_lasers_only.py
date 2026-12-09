@@ -150,11 +150,11 @@ doSecondPass = args.secondpass
 if (doSecondPass):
     laserLogIn = args.login
     laserFirstPass = logfile.read_logfile(logfilename = laserLogIn)
-    a1First = np.mean(laserFirstPass['a1'])
-    a2First = np.mean(laserFirstPass['a2'])
-    b0First = np.mean(laserFirstPass['b0'])
-    b1First = np.mean(laserFirstPass['b1'])
-    b2First = np.mean(laserFirstPass['b2'])
+    a1First = np.median(laserFirstPass['a1'])
+    a2First = np.median(laserFirstPass['a2'])
+    b0First = np.median(laserFirstPass['b0'])
+    b1First = np.median(laserFirstPass['b1'])
+    b2First = np.median(laserFirstPass['b2'])
 
 # These define the points to start and stop the analysis on the
 # laser fringe pattern:
@@ -297,9 +297,13 @@ for iTime, laserFile in enumerate(laserFiles):
     #    iTry = iTry + 1
 
     dt0 = lam_laser
-    
-    best_t = fit_t(laser_params, paramMean, dt0, rMeasured, \
-                   fringesMeasured, nC)
+
+    if (doSecondPass):
+        best_t = fit_t(laser_params, paramMean, dt0, rMeasured, \
+                       fringesMeasured, nC)
+    else:
+        best_t = instrument['nominal_t']
+        #best_t = 0.0128061301
     laser_params['t'].value = best_t
     print('  -> Best (fit) thickness : ', best_t)
 
@@ -340,7 +344,11 @@ for iTime, laserFile in enumerate(laserFiles):
                                           fringesMeasured)
 
     paramMean = laser_params['t'].value
-    best_t = fit_t(laser_params, paramMean, dt0, rMeasured, fringesMeasured, nC)
+    if (doSecondPass):
+        best_t = fit_t(laser_params, paramMean, dt0, rMeasured, fringesMeasured, nC)
+    else:
+        best_t = 0.0128061301
+        best_t = instrument['nominal_t']
     laser_params['t'].value = best_t
     
     fringe = FPI.Laser_FringeModel(laser_params, rMeasured)
