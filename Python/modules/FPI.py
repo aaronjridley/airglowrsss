@@ -221,18 +221,21 @@ def FindCenter(img,  circle_fit_method = 'geometric', thresh=None, max_r=None):
     (cx,cy) = np.median(centers[1:,:],0)
     return cx,cy
 
-def ReadIMG(fname):
-    # Function to read in an FPI IMG file.  Converts the data from I;16L to I so that the
-    # data can easily be plotted and manipulated.
+def ReadIMG(fname, makeDict = False):
+    # Function to read in an FPI IMG file.  Converts the data from
+    # I;16L to I so that the data can easily be plotted and
+    # manipulated.
     #
     # INPUT:
     #	fname - the filename to be read
     #
     # OUTPUT:
-    #	im - the image read in.  This structure also includes the header information
+    #   im - the image read in.  This structure also includes
+    #	the header information
     #
     # HISTORY:
-    #	16 May 2012 - written by Jonathan J. Makela (jmakela@illinois.edu) based on MATLAB code
+    #	16 May 2012 - written by Jonathan J. Makela
+    #	(jmakela@illinois.edu) based on MATLAB code
 
     if fname.split('.')[-1] == 'img':
         # Load the image in
@@ -245,16 +248,28 @@ def ReadIMG(fname):
         temp = h5py.File(fname,'r')
 
         # Convert to im structure
-        im = temp['image']
-        im.info = {'ExposureTime': temp['image'].attrs['ExposureTime'],
-                   'zeAngle': temp['image'].attrs['zeAngle'],
-                   'azAngle': temp['image'].attrs['azAngle'],
-                   'XBinning': 2, ### JJM NEED TO CHANGE!
-                   'YBinning': 2,
-                   'CCDTemperature': temp['image'].attrs['CCDTemperature'],
-                   'Pressure': temp['image'].attrs['Pressure (Pa)'],
-                   'OutsideTemperature': temp['image'].attrs['OutsideTemperature (C)'],
-                   'LocalTime': datetime.datetime.strptime(temp['image'].attrs['LocalTime'],'%Y-%m-%d %H:%M:%S.%f'),}
+        if (makeDict):
+            im = {'ExposureTime': temp['image'].attrs['ExposureTime'],
+                  'image': np.asarray(temp['image']), 
+                  'zeAngle': temp['image'].attrs['zeAngle'],
+                  'azAngle': temp['image'].attrs['azAngle'],
+                  'XBinning': 2, ### JJM NEED TO CHANGE!
+                  'YBinning': 2,
+                  'CCDTemperature': temp['image'].attrs['CCDTemperature'],
+                  'Pressure': temp['image'].attrs['Pressure (Pa)'],
+                  'OutsideTemperature': temp['image'].attrs['OutsideTemperature (C)'],
+                  'LocalTime': datetime.datetime.strptime(temp['image'].attrs['LocalTime'],'%Y-%m-%d %H:%M:%S.%f')}
+        else:
+            im = temp['image']
+            im.info = {'ExposureTime': temp['image'].attrs['ExposureTime'],
+                       'zeAngle': temp['image'].attrs['zeAngle'],
+                       'azAngle': temp['image'].attrs['azAngle'],
+                       'XBinning': 2, ### JJM NEED TO CHANGE!
+                       'YBinning': 2,
+                       'CCDTemperature': temp['image'].attrs['CCDTemperature'],
+                       'Pressure': temp['image'].attrs['Pressure (Pa)'],
+                       'OutsideTemperature': temp['image'].attrs['OutsideTemperature (C)'],
+                       'LocalTime': datetime.datetime.strptime(temp['image'].attrs['LocalTime'],'%Y-%m-%d %H:%M:%S.%f'),}
 
     else:
         im = None
@@ -262,73 +277,76 @@ def ReadIMG(fname):
     return im
 
 def FindEqualAreas(img,cx,cy,N):
-        # Function to find the equal area annular regions required for annular summation
-        #
-        # INPUT:
-        #       img - the image to work with.  2D array
-        #       cx - the center pixel of the image in the x direction (0 index!)
-        #       cy - the center pixel of the image in the y direction (0 index!)
-        #       N - the number of annular regions to create
-        #
-        # OUTPUT:
-        #       annuli - a dictionary containing the start ('inner') and stop ('outer') pixel
-        #                        of each annular region as well as the indecies ('ind') into a sorted
-        #                        array of the pixel radii from the input center pixel
-        #
-        # HISTORY:
-        #       17 May 2012 - written by Jonathan J. Makela (jmakela@illinois.edu) based on MATLAB code
-        #       02 Apr 2013 - For portability, take the 2D array as a parameter instead of an Image instance
+    # Function to find the equal area annular regions required for annular summation
+    #
+    # INPUT:
+    #       img - the image to work with.  2D array
+    #       cx - the center pixel of the image in the x direction (0 index!)
+    #       cy - the center pixel of the image in the y direction (0 index!)
+    #       N - the number of annular regions to create
+    #
+    # OUTPUT:
+    #       annuli - a dictionary containing the start ('inner') and stop ('outer') pixel
+    #                        of each annular region as well as the indecies ('ind') into a sorted
+    #                        array of the pixel radii from the input center pixel
+    #
+    # HISTORY:
+    #       17 May 2012 - written by Jonathan J. Makela (jmakela@illinois.edu) based on MATLAB code
+    #       02 Apr 2013 - For portability, take the 2D array as a parameter instead of an Image instance
 
-        # Get the size of the image we are working with
-        (sx,sy) = np.shape(img)
+    # Get the size of the image we are working with
+    (sx,sy) = np.shape(img)
 
-        # Raise an exception if the specified center is outside the image
-        if (cx < 0) or (cx > sx) or (cy < 0) or (cy > sy):
-            raise Exception('Center Location (%.1f, %.1f) is outside the allowable range' % (cx,cy))
+    # Raise an exception if the specified center is outside the image
+    if (cx < 0) or (cx > sx) or (cy < 0) or (cy > sy):
+        raise Exception('Center Location (%.1f, %.1f) is outside the allowable range' % (cx,cy))
 
-        # Calculate the area of the largest circle inscribed within the image centered on the requested
-        # center pixel. (cx,cy) is zero indexed.
-        area = min((sx-1-cx)**2*pi/N,(cx)**2*pi/N,(sy-1-cy)**2*pi/N,(cy)**2*pi/N)
+    # Calculate the area of the largest circle inscribed within the image centered on the requested
+    # center pixel. (cx,cy) is zero indexed.
+    area = min((sx-1-cx)**2*pi/N,(cx)**2*pi/N,(sy-1-cy)**2*pi/N,(cy)**2*pi/N)
 
-        # Calculate the radius of each pixel from the requested center pixel
-        [y,x] = np.mgrid[0:sy,0:sx]
-        r = np.sqrt((x-cx)**2+(y-cy)**2)
+    # Calculate the radius of each pixel from the requested center pixel
+    [y,x] = np.mgrid[0:sy,0:sx]
+    r = np.sqrt((x-cx)**2+(y-cy)**2)
+    #maxr = np.max(r) * 1.2
+    #d = 1.0 - (maxr - r) / maxr / 400.0
+    #r = r * d
 
-        # Sort the radius array and save the indecies of the sorted array
-        I = np.argsort(r,axis=None)
-        rs = r.flatten()
-        Y = rs[I]
+    # Sort the radius array and save the indecies of the sorted array
+    I = np.argsort(r,axis=None)
+    rs = r.flatten()
+    Y = rs[I]
 
-        # Define output vectors
-        inner = np.zeros((N))
-        outer = np.zeros((N))
-        ri = np.zeros((N))
+    # Define output vectors
+    inner = np.zeros((N))
+    outer = np.zeros((N))
+    ri = np.zeros((N))
 
-        # Loop through the requested number of annular regions.  Find the indecies within
-        # the sorted array bounding each region
-        rinner = 0
-        for i in range(0,N):
-                # The outer radius of the current annular region being considered
-                #ri[i] = np.sqrt(area/pi+rinner**2)
-                router = np.sqrt(area/pi + rinner**2)
-                ri[i] = (router+rinner)/2 # radius that matters
+    # Loop through the requested number of annular regions.  Find the indecies within
+    # the sorted array bounding each region
+    rinner = 0
+    for i in range(0,N):
+        # The outer radius of the current annular region being considered
+        #ri[i] = np.sqrt(area/pi+rinner**2)
+        router = np.sqrt(area/pi + rinner**2)
+        ri[i] = (router+rinner)/2 # radius that matters
 
-                # The indecies of pixels in the current annular region
-                temp = np.logical_and(rinner<=Y,Y<router).nonzero()
-                ind = temp[0]
+        # The indecies of pixels in the current annular region
+        temp = np.logical_and(rinner<=Y,Y<router).nonzero()
+        ind = temp[0]
 
-                # Save the first
-                inner[i] = ind[0]
-                outer[i] = ind[-1]
+        # Save the first
+        inner[i] = ind[0]
+        outer[i] = ind[-1]
 
-                # The current outer radius becomes the next regions inner radius
-                rinner = router
+        # The current outer radius becomes the next regions inner radius
+        rinner = router
 
-        # create the dictionary
-        annuli = {'inner':inner, 'outer': outer, 'ind': I, 'r': ri}
+    # create the dictionary
+    annuli = {'inner':inner, 'outer': outer, 'ind': I, 'r': ri}
 
-        # return the annuli dictionary
-        return annuli
+    # return the annuli dictionary
+    return annuli
 
 def AnnularSum(img,annuli,bg = None):
     # Function to perform the annular summation of a 2D FPI interferogram.
@@ -520,28 +538,29 @@ def Laser_Residual(pars, x, sigma=None, data=None):
     return (model - data) / sigma
 
 def Sky_FringeModel(params, r, lamvec, A):
-# Function to simulate a 1D fringe pattern
-#
-# INPUTS:
-#       r - indicies running from 1:n_elements
-#       params - a dictionary contaiing the fit parameters (see below for format)
-#
-# OUTPUTS:
-#       fringe - the 1-D simulated fringe
-#
-# HISTORY:
-#       25 Oct 2012 - written by Jonathan J. Makela based on FPI_FringePattern.m
-#                     which was written by Brian Harding.
-#       20 May 2013 - modified by Brian Harding to take v,T as parameters and to
-#                     scale skyI and skyB to have units of (approximately) detector counts
-#       03 Jun 2013 - reverted slightly by Brian Harding to take lamc as parameter instead
-#                     of v, because terms like (1+v/c) might be within machine precision
-#                     of (1+ (v+delta_v)/c), yielding problems with estimating
-#                     the Jacobian during the inversion.
-#       09 Jul 2013 - Brian Harding added skym parameter in order to simulate background
-#                     continuum slope in the sky spectrum and removed skya1 and skya2
-#       04 Dec 2013 - Brian Harding correctly normalized the sky spectrum Gaussian
-#                     so that skyI does not contain a contribution from temperature.
+
+    # Function to simulate a 1D fringe pattern
+    #
+    # INPUTS:
+    #       r - indicies running from 1:n_elements
+    #       params - a dictionary contaiing the fit parameters (see below for format)
+    #
+    # OUTPUTS:
+    #       fringe - the 1-D simulated fringe
+    #
+    # HISTORY:
+    #       25 Oct 2012 - written by Jonathan J. Makela based on FPI_FringePattern.m
+    #                     which was written by Brian Harding.
+    #       20 May 2013 - modified by Brian Harding to take v,T as parameters and to
+    #                     scale skyI and skyB to have units of (approximately) detector counts
+    #       03 Jun 2013 - reverted slightly by Brian Harding to take lamc as parameter instead
+    #                     of v, because terms like (1+v/c) might be within machine precision
+    #                     of (1+ (v+delta_v)/c), yielding problems with estimating
+    #                     the Jacobian during the inversion.
+    #       09 Jul 2013 - Brian Harding added skym parameter in order to simulate background
+    #                     continuum slope in the sky spectrum and removed skya1 and skya2
+    #       04 Dec 2013 - Brian Harding correctly normalized the sky spectrum Gaussian
+    #                     so that skyI does not contain a contribution from temperature.
 
     # Constants
     c = 299792458.
@@ -944,9 +963,10 @@ def ParameterFit(instrument,
                 cy = np.poly1d(pf_cy)
 
                 #uncomment for linear interpolation
-                #from scipy import interpolate as sinterpolate
-                #cx=sinterpolate.interp1d(dt_laser,center[:,0],kind='linear',fill_value='extrapolate')
-                #cy=sinterpolate.interp1d(dt_laser,center[:,1],kind='linear',fill_value='extrapolate')
+                from scipy import interpolate as sinterpolate
+                print('Linearly interpolating for centers')
+                cx=sinterpolate.interp1d(dt_laser,center[:,0],kind='linear',fill_value='extrapolate')
+                cy=sinterpolate.interp1d(dt_laser,center[:,1],kind='linear',fill_value='extrapolate')
 
                 if len(dt_laser) < 6:
                     logfile.write(datetime.datetime.now().strftime('%m/%d/%Y %H:%M:%S %p: ') + \
@@ -1018,7 +1038,7 @@ def ParameterFit(instrument,
                 I = laser_spectra.max() - laser_spectra.min()
                 print('  --> Laser peak to valley intensity : ', I)
                 B = laser_spectra.min()
-                print(B)
+                #print(B)
                 laser_params = Parameters()
                 laser_params.add('n',     value = 1.0,       vary = False)
                 laser_params.add('t',     value = None,      vary = False) 
@@ -1042,9 +1062,9 @@ def ParameterFit(instrument,
                     # return the correlation between the fringe with
                     # this t and the data
                     laser_params['t'].value = t
-                    fringe = Laser_FringeModel(laser_params, annuli['r'])
-                    top = np.dot(fringe, laser_spectra)
-                    bot = np.linalg.norm(fringe) * np.linalg.norm(laser_spectra)
+                    fringe = Laser_FringeModel(laser_params, annuli['r'][N0:N1])
+                    top = np.dot(fringe, laser_spectra[N0:N1])
+                    bot = np.linalg.norm(fringe) * np.linalg.norm(laser_spectra[N0:N1])
                     return top/bot
 
                 nC = 51
@@ -1076,17 +1096,20 @@ def ParameterFit(instrument,
 
                 # Now do least-squares fit, but in stages, varying only
                 # certain parameters at a time, according to:
+                #order = [
+                #    ['I','B'],\
+                #    ['alpha','R']]
                 order = [
-                         ['alpha'],\
-                         ['t','alpha'],\
-                         ['B','I'],\
-                         ['a1','a2'],\
-                         ['R'],\
-                         ['B','I'],\
-                         ['a1','a2'],\
-                         ['t','alpha'],\
-                         ['t','alpha','B','I','R','a1','a2'], \
-                         ]
+                #    ['R'],\
+                    ['I','B'],\
+                #    ['alpha'],\
+                    ['t','alpha'],\
+                #    ['B','I'],\
+                    ['a1','a2', 'b0', 'b1', 'b2'], \
+                #    ['R'],\
+                    ['t','alpha','B','I','R','a1','a2'], \
+                    ['a1','a2', 'b0', 'b1', 'b2']
+                ]
                 if ESTIMATE_BLUR:
                     order.append(['t','alpha','B','I','R','a1','a2','b0','b1','b2'])
 
@@ -1115,11 +1138,11 @@ def ParameterFit(instrument,
                                                      'sigma': sigma}, \
                                           scale_covar = True)
                     result = laser_fit.leastsq()
-                    #print(' -> group : ', group)
                     laser_params = result.params
 
                 print('  -> chi2 : ', result.redchi)
-                print('  -> params : ', result.params)
+                for param in result.params.keys():
+                    print('  ->  ', param, ' : ', result.params[param].value)
                 fig = plt.figure(figsize=(10, 6))
                 plt.rcParams.update({'font.size': 14})
                 ax = fig.add_axes([0.1,0.1,0.85,0.85])
