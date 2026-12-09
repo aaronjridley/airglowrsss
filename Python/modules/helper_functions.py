@@ -165,7 +165,8 @@ def fit_t(params, t0, dt0, r, measuredFringes, nC, \
     t = t0
     
     div = 4.0
-    while (div < 129.0):
+    threshold = 129.0
+    while (div < threshold):
         dt = dt0/div
         print(' -> Results at iTry = ', iTry, t, dt)
         # Get best val for a1 first:
