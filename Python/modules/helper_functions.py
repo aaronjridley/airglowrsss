@@ -429,7 +429,7 @@ def get_station_info_from_directory(doDebug = False):
     if (site_name == 'abi'):
         instr_name = 'minime08'
     if (site_name == 'aak'):
-        instr_name = 'minime08'
+        instr_name = 'minime29'
     if (site_name == 'kev'):
         instr_name = 'minime28'
     
