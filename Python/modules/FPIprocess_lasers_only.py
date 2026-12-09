@@ -53,15 +53,87 @@ def get_args_fpi():
     parser.add_argument('-datadir', default = '/backup/Data/Fpi', \
                         help = 'base directory for data')
     
+    parser.add_argument('-secondpass',  \
+                        action='store_true', default = False, \
+                        help = 'read in laser log file and use average a and b')
+    
+    parser.add_argument('-login', default = 'lasers_first_pass.txt', \
+                        help = 'log file to us to get as and bs to average')
+    
     args = parser.parse_args()
 
     return args
 
+# -----------------------------------------------------------------------------
+# 
+# -----------------------------------------------------------------------------
+
+def fit_old_method(params, r, measuredFringes):
+
+    # --------------------- Modified:
+    # added I at start
+    #order = [
+    #    ['I','B'],\
+    #    ['t','alpha'],\
+    #    ['a1','a2', 'b0', 'b1', 'b2'], \
+    #    ['t','alpha','B','I','R','a1','a2']
+    #]
+    order = [
+        #['a1','a2'],\
+        #['b0','b1','b2'],\
+        ['I','B'],\
+        ['alpha','R'] #,
+        #['t','alpha']
+    ]
+    
+    #order = [
+    #    ['alpha'],\
+    #    ['t','alpha'],\
+    #    ['B','I'],\
+    #    ['a1','a2'],\
+    #    ['R'],\
+    #    ['B','I'],\
+    #    ['a1','a2'],\
+    #    ['t','alpha'],\
+    #    ['t','alpha','B','I','R','a1','a2'], \
+    #]
+    #if ESTIMATE_BLUR:
+    #    order.append(['t','alpha','B','I','R','a1','a2','b0','b1','b2'])
+
+    # set all the params in this group to "vary=True", and
+    # then run inversion
+                
+    for group in order: 
+        for param in list(params.keys()):
+            if param in group:
+                params[param].vary = True
+            else:
+                params[param].vary = False
+        # Set falloff terms to false, if this instrument
+        # only has a couple fringes
+        laser_fit = Minimizer(FPI.Laser_Residual, \
+                              params, \
+                              fcn_args=(rMeasured,), 
+                              fcn_kws = {'data': fringesMeasured, \
+                                         'sigma': sigmaMeasured}, \
+                              scale_covar = True)
+        result = laser_fit.leastsq()
+        params = result.params
+
+    newParams = params
+    
+    return newParams, result
+
+
+# ----------------------------------------------------------------------------
+# MAIN:
+# ----------------------------------------------------------------------------
 
 args = get_args_fpi()
 
 doDebug = True
 
+print('here...')
 site, instrument = get_station_info_from_directory(doDebug)
 
 if (doDebug):
@@ -74,6 +146,16 @@ results_dir = './'
 
 laserFiles = args.lasers
 
+doSecondPass = args.secondpass
+if (doSecondPass):
+    laserLogIn = args.login
+    laserFirstPass = logfile.read_logfile(logfilename = laserLogIn)
+    a1First = np.mean(laserFirstPass['a1'])
+    a2First = np.mean(laserFirstPass['a2'])
+    b0First = np.mean(laserFirstPass['b0'])
+    b1First = np.mean(laserFirstPass['b1'])
+    b2First = np.mean(laserFirstPass['b2'])
+
 # These define the points to start and stop the analysis on the
 # laser fringe pattern:
 N = instrument['N']
@@ -83,7 +165,7 @@ N1 = instrument['N1']
 # Reflectivity
 R = instrument['default_params']['R']
 
-# In Harding et al, these are I1 and I2:
+# In Harding et al [2014], these are I1 and I2:
 a1 = instrument['default_params']['a1']
 a2 = instrument['default_params']['a2']
 
@@ -92,7 +174,6 @@ b0 = instrument['default_params']['b0']
 b1 = instrument['default_params']['b1']
 b2 = instrument['default_params']['b2']
 
-# I don't know what this is, but it is true!
 ESTIMATE_BLUR = True
 
 # wavelength of the laser:
@@ -139,32 +220,38 @@ for iTime, laserFile in enumerate(laserFiles):
 
     # Perform annular summation
     laser_spectra, laser_sigma = FPI.AnnularSum(image, annuli, 0)
+    fringesMeasured = laser_spectra[N0:N1]
+    sigmaMeasured = laser_sigma[N0:N1]
+    rMeasured = annuli['r'][N0:N1]
 
     # Magnification Constant:
     alpha = \
         instrument['pix_size'] / \
         instrument['focal_length'] * \
-        data.info['XBinning']
+        data.info['XBinning'] * 0.999125
     # Intensity and background by looking at fringes
-    I = laser_spectra.max() - laser_spectra.min()
+    I = np.percentile(fringesMeasured,98) - np.percentile(fringesMeasured,2)
+    #I = laser_spectra.max() - laser_spectra.min()
     peakToValley = I
     print('  -> Laser peak to valley intensity : ', I)
+    print('  -> Reflectivity Initial Value : ', R)
 
     # CCD bias (background intensity):
-    B = laser_spectra.min()
+    B = fringesMeasured.min()
+    #B = np.percentile(fringesMeasured,2)
     laser_params = Parameters()
-    laser_params.add('n',     value = 1.0,       vary = False)
-    laser_params.add('t',     value = None,      vary = False) 
-    laser_params.add('lam',   value = lam_laser, vary = False)
-    laser_params.add('R',     value = R,       vary = False)
+    laser_params.add('n', value = 1.0,       vary = False)
+    laser_params.add('t', value = None,      vary = False) 
+    laser_params.add('lam', value = lam_laser, vary = False)
+    laser_params.add('R', value = R, vary = False)
     laser_params.add('alpha', value = alpha,     vary = False)
-    laser_params.add('I',     value = I,         vary = False)
-    laser_params.add('B',     value = B,         vary = False)
-    laser_params.add('a1',    value = a1,      vary = False)
-    laser_params.add('a2',    value = a2,       vary = False)
-    laser_params.add('b0',    value = b0,       vary = False)
-    laser_params.add('b1',    value = b1,       vary = False)
-    laser_params.add('b2',    value = b2,       vary = False)
+    laser_params.add('I', value = I,         vary = False)
+    laser_params.add('B', value = B,         vary = False)
+    laser_params.add('a1', value = a1,      vary = False)
+    laser_params.add('a2', value = a2,       vary = False)
+    laser_params.add('b0', value = b0,       vary = False)
+    laser_params.add('b1', value = b1,       vary = False)
+    laser_params.add('b2', value = b2,       vary = False)
     
     # To find a good initial guess for "t", we'll need to
     # do a grid search.  Search over 1 FSR around the last
@@ -175,94 +262,99 @@ for iTime, laserFile in enumerate(laserFiles):
         # return the correlation between the fringe with
         # this t and the data
         laser_params['t'].value = t
-        fringe = FPI.Laser_FringeModel(laser_params, annuli['r'])
-        top = np.dot(fringe, laser_spectra)
-        bot = np.linalg.norm(fringe) * np.linalg.norm(laser_spectra)
+        fringe = FPI.Laser_FringeModel(laser_params, rMeasured)
+        top = np.dot(fringe, fringesMeasured)
+        bot = np.linalg.norm(fringe) * np.linalg.norm(fringesMeasured)
         return top/bot
 
     nC = 51
 
-    nTries = 4
-    div = 2.0
-    best_t = last_t
-    #for iTry in range(nTries):
-    iTry = 0
-    while (div < 32.0):
-        t_candidates = np.zeros(nC)
-        dl = lam_laser / div / (nC-1)
-        for i in range(nC):
-            t_candidates[i] = best_t + (i - (nC-1)/2) * dl
-        corrvec = np.array([goodness(t) for t in t_candidates])
-        index = corrvec.argmax()
-        best_t = t_candidates[index]
+    paramVar = 't'
+    paramMean = last_t
+    paramDelta = lam_laser/4.0
 
-        if ((index < 5) or (index > nC*0.9)):
-            div = div / 2
-        else:
-            div = div * 2
-                
+    #results = sweep_fitter(laser_params, rMeasured, fringesMeasured, \
+    #                       paramVar, paramMean, paramDelta, nC)
+    #print('Initial Results : ', results['bestValueCC'], results['iCC'])
+    
+    #nTries = 4
+    #div = 4.0
+    #best_t = last_t
+    #iTry = 0
+    #while (div < 3.0):
+    #    
+    #    paramDelta = lam_laser / div
+    #    paramMean = best_t
+    #    results = sweep_fitter(laser_params, rMeasured, fringesMeasured, \
+    #                           paramVar, paramMean, paramDelta, nC)
+    #    print(' -> Results at iTry = ', iTry, results['bestValueCC'], results['iCC'])
+    #    best_t = results['bestValueCC']
+    #    index = results['iCC']
+    #    if ((index < 5) or (index > nC*0.9)):
+    #        div = div / 2
+    #    else:
+    #        div = div * 2
+    #    iTry = iTry + 1
+
+    dt0 = lam_laser
+    
+    best_t = fit_t(laser_params, paramMean, dt0, rMeasured, \
+                   fringesMeasured, nC)
     laser_params['t'].value = best_t
     print('  -> Best (fit) thickness : ', best_t)
 
-    order = [
-        ['alpha'],\
-        ['t','alpha'],\
-        ['B','I'],\
-        ['R'],\
-        ['t','alpha','B','I','R','a1','a2'], \
-    ]
+    laser_params, result = fit_old_method(laser_params, \
+                                          rMeasured, \
+                                          fringesMeasured)
     
-    #order = [
-    #    ['alpha'],\
-    #    ['t','alpha'],\
-    #    ['B','I'],\
-    #    ['a1','a2'],\
-    #    ['R'],\
-    #    ['B','I'],\
-    #    ['a1','a2'],\
-    #    ['t','alpha'],\
-    #    ['t','alpha','B','I','R','a1','a2'], \
-    #]
-    if ESTIMATE_BLUR:
-        order.append(['t','alpha','B','I','R','a1','a2','b0','b1','b2'])
+    if (doSecondPass):
+        a1 = a1First
+        a2 = a2First
+        print('a1, a2, during second pass : ', a1, a2)
+    else:
+        print('a1, a2, before : ', a1, a2)
+        a1, a2 = fit_as(laser_params, rMeasured, fringesMeasured)
+        print(' -> a1, a2, after : ', a1, a2)
+    laser_params['a1'].value = a1
+    laser_params['a2'].value = a2
+
+    laser_params, result = fit_old_method(laser_params, \
+                                          rMeasured, \
+                                          fringesMeasured)
     
-    measuredFringes = laser_spectra[N0:N1]
-    sigma = laser_sigma[N0:N1]
+    if (doSecondPass):
+        b0 = b0First
+        b1 = b1First
+        b2 = b2First
+        print('b0, b1, a2, during second pass : ', b0, b1, b2)
+    else:
+        print('b0, b1, b2, before : ', b0, b1, b2)
+        b0, b1, b2 = fit_bs(laser_params, rMeasured, fringesMeasured)
+        print(' -> b0, b1, b2 after : ', b0, b1, b2)
+    laser_params['b0'].value = b0
+    laser_params['b1'].value = b1
+    laser_params['b2'].value = b2
 
-    # set all the params in this group to "vary=True", and
-    # then run inversion
-                
-    for group in order: 
-        for param in list(laser_params.keys()):
-            if param in group:
-                laser_params[param].vary = True
-            else:
-                laser_params[param].vary = False
-        # Set falloff terms to false, if this instrument
-        # only has a couple fringes
-        laser_fit = Minimizer(FPI.Laser_Residual, \
-                              laser_params, \
-                              fcn_args=(annuli['r'][N0:N1],), \
-                              fcn_kws = {'data': measuredFringes, \
-                                         'sigma': sigma}, \
-                              scale_covar = True)
-        result = laser_fit.leastsq()
-        laser_params = result.params
+    laser_params, result = fit_old_method(laser_params, \
+                                          rMeasured, \
+                                          fringesMeasured)
 
-    fringe = FPI.Laser_FringeModel(laser_params, annuli['r'])
+    paramMean = laser_params['t'].value
+    best_t = fit_t(laser_params, paramMean, dt0, rMeasured, fringesMeasured, nC)
+    laser_params['t'].value = best_t
+    
+    fringe = FPI.Laser_FringeModel(laser_params, rMeasured)
 
+    # ---------------------------------------------------------------
+    # plotting:
+    
     print('  -> chi2 : ', result.redchi)
     for param in result.params.keys():
         print('  ->  ', param, ' : ', result.params[param].value)
-    fig = plt.figure(figsize=(6, 10))
+    fig = plt.figure(figsize=(10, 10))
     plt.rcParams.update({'font.size': 14})
-    axB = fig.add_axes([0.1, 0.05, 0.85, 0.37])
-    axB.plot(annuli['r']**2, fringe)
-    axB.plot(annuli['r']**2, laser_spectra)
-    axB.axvline(annuli['r'][N0]**2)
 
-    ax1 = fig.add_axes([0.1, 0.45, 0.7, 0.7])
-
+    ax1 = fig.add_axes([0.075, 0.65, 0.36, 0.36])
     m = np.mean(image)
     s = np.std(image)
     cax1 = ax1.pcolor(image, cmap = 'magma', vmin = m-3*s, vmax = m+3*s)
@@ -271,14 +363,30 @@ for iTime, laserFile in enumerate(laserFiles):
     ax1.axhline(cy)
     ax1.axvline(cx)
 
-    mini = np.min([np.min(fringe), np.min(laser_spectra)])
-    maxi = np.max([np.max(fringe), np.max(laser_spectra)])
+    #measuredFringes = laser_spectra
+    debiasedMeasured = fringesMeasured - np.min(fringesMeasured)
+    debiasedFringe = fringe - np.min(fringesMeasured)
+        
+    axB = fig.add_axes([0.07, 0.35, 0.9, 0.30])
+    axB.plot(rMeasured**2, debiasedMeasured)
+    axB.plot(rMeasured**2, debiasedFringe)
+    axB.axvline(annuli['r'][N0]**2)
+    nFringes = 11
+    dn2 = (annuli['r'][N1-1]**2 - annuli['r'][N0]**2) / nFringes
+    xLoc = annuli['r'][N0]**2
+    for iFringe in range(nFringes+1):
+        axB.axvline(xLoc)
+        xLoc = xLoc + dn2
     
-    dx = (maxi-mini) / 14.0
-    iy = 0.0
+    mini = np.min([np.min(debiasedFringe), np.min(debiasedMeasured)])
+    maxi = np.max([np.max(debiasedFringe), np.max(debiasedMeasured)])
+    
+    dY = (maxi-mini) / 12.0
+    dX = np.max(rMeasured**2)/4
+    iX = 2 * dX
     nX = 0
     maxNx = 7
-    ix = maxi + dx * maxNx
+    iY = maxi + dY * maxNx
     for param in result.params.keys():
         f = '%f'
         if (param == 'alpha'):
@@ -288,27 +396,46 @@ for iTime, laserFile in enumerate(laserFiles):
         if (param == 't'):
             f = '%12.10f'
         sParam = param + ': ' + f % result.params[param].value
-        axB.text(iy, ix, sParam)
-        ix = ix - dx
+        axB.text(iX, iY, sParam)
+        iY = iY - dY
         nX = nX + 1
         if (nX == maxNx):
-            ix = maxi + dx * maxNx
+            iY = maxi + dY * maxNx
             nX = 0
-            iy = np.max(annuli['r']**2)/2.0
+            iX = iX + dX
 
     sParam = 'chi2: %f' % result.redchi
-    axB.text(iy, ix, sParam)
-            
+    axB.text(iX, iY, sParam)
+
+    axC = fig.add_axes([0.07, 0.03, 0.9, 0.29])
+    diff = (debiasedMeasured - debiasedFringe)
+    axC.plot(rMeasured**2, diff)
+    #axC.axvline(annuli['r'][N0]**2)
+    axC.axhline(0.0, linestyle = ':', color = 'k')
+    axC.set_ylim(-50.0,50.0)
+    axC.axhline(np.mean(diff), linestyle = ':', color = 'r')
+
+    nFringes = 11
+    dn2 = (annuli['r'][N1-1]**2 - annuli['r'][N0]**2) / nFringes
+    xLoc = annuli['r'][N0]**2
+    for iFringe in range(nFringes+1):
+        axC.axvline(xLoc)
+        d = np.abs(annuli['r'] - np.sqrt(xLoc))
+        iLoc = np.argmin(d)
+        axC.text(xLoc + 30, 40, '%d' % iLoc)
+        xLoc = xLoc + dn2
+    
     plotFile = laserFile + '.png'
     print('  --> Outputting plotfile : ', plotFile)
     fig.savefig(plotFile)
     plt.close(fig)
 
     logdata['times'].append(data.info['LocalTime'])
-    logdata['Thickness'][iTime] = result.params['t'].value
-    logdata['DeltaThickness'][iTime] = \
-        result.params['t'].value - \
+    t = result.params['t'].value
+    deltat = result.params['t'].value - \
         np.floor(result.params['t'].value * 1000.0)/1000.0
+    logdata['Thickness'][iTime] = t - deltat
+    logdata['DeltaThickness'][iTime] = deltat
     logdata['alpha'][iTime] = result.params['alpha'].value
     logdata['Wavelength'][iTime] = result.params['lam'].value
     logdata['Reflectivity'][iTime] = result.params['R'].value
@@ -322,9 +449,9 @@ for iTime, laserFile in enumerate(laserFiles):
     logdata['b0'][iTime] = result.params['b0'].value
     logdata['b1'][iTime] = result.params['b1'].value
     logdata['b2'][iTime] = result.params['b2'].value
-    logdata['rMin'][iTime] = annuli['r'][0]
-    logdata['rMax'][iTime] = annuli['r'][-1]
-    logdata['nPoints'][iTime] = len(annuli['r'])
+    logdata['rMin'][iTime] = rMeasured[0]
+    logdata['rMax'][iTime] = rMeasured[-1]
+    logdata['nPoints'][iTime] = len(rMeasured)
     logdata['chi2'][iTime] = result.redchi
     logdata['ExposureTime'][iTime] = exposureTime
     logdata['CCD_Temperature'][iTime] = ccdTemperature
