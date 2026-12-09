@@ -1425,25 +1425,25 @@ _instruments['minime08'] = {
 
 _instruments['minime28'] = {
         'name'          : 'minime28',
-        'N'             : 500,          # Number of annuli
-        'N0'            : 3,            # First annulus to use
-        'N1'            : 500,          # Last annulus to use
+        'N'             : 512,          # Number of annuli
+        'N0'            : 9,            # First annulus to use
+        'N1'            : 510,          # Last annulus to use
         'focal_length'  : 300e-3,       # focal length of lens in m
         'pix_size'      : 13e-6,        # pixel size on CCD in m
         'lam_laser'     : 632.8e-9,     # laser wavelength in m
         'lam0'          : 630.0e-9,     # nominal line center wavelength in m
-        'nominal_t'     : 1.5e-2,       # approximate etalon gap in m
+        'nominal_t'     : 0.01500012,       # approximate etalon gap in m
         'default_params': {# instrument params to be used if the laser fails (i.e., zenith reference)
                                 'R': 0.72,
-                            'alpha': 8.4e-5,
+                                'alpha': 8.658e-5, # 8.65644e-5, #8.4e-5,
                                 'I': 1.0,
                                 'B': 0.0,
-                               'a1': -1.1e-1,
-                               'a2': 4.0e-3,
-                               'b0': 2.5,
-                               'b1': 1.2,
-                               'b2': -3.2e-1,
-                           'center':  (278.9, 262.9),
+                                'a1': 0.049, #0.869, #0.77, #-1.1e-1,
+                                'a2': -0.033, #-0.208, #-0.188, # 4.0e-3,
+                                'b0': 3.30, #-2.95, # 2.5,
+                                'b1': 1.85, #-1.49, # 1.2,
+                                'b2': -0.34, #0.23, #-3.2e-1,
+                           'center':  (255.7, 252.8),
                           },
         'sql_winds_id'          : 74,           # ID for SQL database
         'sql_temperatures_id'   : 75,           # ID for SQL database
