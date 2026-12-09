@@ -62,6 +62,9 @@ _dates['minime08']['ann'] = { 'start': datetime.datetime(2012, 6,20),
 _dates['minime28'] = {}
 _dates['minime28']['an2'] = { 'start': datetime.datetime(2024, 9, 1),
                               'stop' : None, }
+_dates['minime29'] = {}
+_dates['minime29']['aak'] = { 'start': datetime.datetime(2024, 9, 1),
+                              'stop' : None, }
 
 _dates['minime09'] = {}
 _dates['minime09']['par'] = { 'start': datetime.datetime(2013, 7,22),
@@ -1398,7 +1401,41 @@ _instruments['minime08'] = {
         'pix_size'      : 13e-6,        # pixel size on CCD in m
         'lam_laser'     : 632.8e-9,     # laser wavelength in m
         'lam0'          : 630.0e-9,     # nominal line center wavelength in m
-        'nominal_t'     : 1.2806e-2,       # approximate etalon gap in m
+        'nominal_t'     : 1.28061301e-2,       # approximate etalon gap in m
+        'default_params': {# instrument params to be used if the laser fails (i.e., zenith reference)
+                                'R': 0.72,
+                            'alpha': 8.4e-5,
+                                'I': 1.0,
+                                'B': 0.0,
+                               'a1': -1.1e-1,
+                               'a2': 4.0e-3,
+                               'b0': 2.5,
+                               'b1': 1.2,
+                               'b2': -3.2e-1,
+                           'center':  (278.9, 262.9),
+                          },
+        'sql_winds_id'          : 74,           # ID for SQL database
+        'sql_temperatures_id'   : 75,           # ID for SQL database
+        'sql_diagnostics_id'    : 88,           # ID for SQL database
+        'many_fringes'          : True,         # indicates whether radial falloff terms should be used
+        'bad_wind_dates'        : [(datetime.datetime(2015,6,26), datetime.datetime(2015,7,14),2,)],   # Each entry is a tuple (start_date, stop_date, flag), between which data are bad. flag is a number, indicating the severity.
+        'bad_temperature_dates' : [(datetime.datetime(2015,6,26), datetime.datetime(2015,7,14),2,)],   # Each entry is a tuple (start_date, stop_date, flag), between which data are bad. flag is a number, indicating the severity.
+        'send_to_madrigal'      : True, # whether or not we should send this instrument's data to Madrigal
+        'skyI_quality_thresh'   : [0.4467,0.2239], # The brightness [counts/sec] below which we raise the quality flag (for q=1 and q=2, respectively). Red only.
+        'skyB_quality_thresh'   : np.inf,            # Label with q=1 for data with skyB > this number. Red and green.
+        'plot_ref'              : 'laser',           # 'laser' or 'zenith'. How to generate quicklook plots (This doesn't affect what's in npz file)
+    }
+
+_instruments['minime29'] = {
+        'name'          : 'minime29',
+        'N'             : 500,          # Number of annuli
+        'N0'            : 50,           # First annulus to use
+        'N1'            : 500,          # Last annulus to use
+        'focal_length'  : 300e-3,       # focal length of lens in m
+        'pix_size'      : 13e-6,        # pixel size on CCD in m
+        'lam_laser'     : 632.8e-9,     # laser wavelength in m
+        'lam0'          : 630.0e-9,     # nominal line center wavelength in m
+        'nominal_t'     : 1.2806044e-2,       # approximate etalon gap in m
         'default_params': {# instrument params to be used if the laser fails (i.e., zenith reference)
                                 'R': 0.72,
                             'alpha': 8.4e-5,
